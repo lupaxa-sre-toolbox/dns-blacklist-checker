@@ -51,9 +51,7 @@ DEFAULT_ZONES: tuple[str, ...] = (
     "dnsbl.kempt.net",
 )
 
-_IPV4_ONLY_ZONES: frozenset[str] = frozenset(
-    zone for zone in DEFAULT_ZONES if zone not in IPV6_ZONES
-)
+_IPV4_ONLY_ZONES: frozenset[str] = frozenset(zone for zone in DEFAULT_ZONES if zone not in IPV6_ZONES)
 
 _SPAMHAUS_NOTES = {
     "127.255.255.252": "typing error in zone name",
@@ -224,19 +222,12 @@ def check(
     except ValueError as exc:
         return CheckResult(query=query, error=str(exc), exchanger=exchanger)
 
-    blocks = tuple(
-        _check_address(address, chosen, resolver, timeout, spamhaus_key) for address in addresses
-    )
+    blocks = tuple(_check_address(address, chosen, resolver, timeout, spamhaus_key) for address in addresses)
     return CheckResult(query=query, addresses=blocks, exchanger=exchanger)
 
 
 def check_mail_exchangers(
-    domain: str,
-    *,
-    zones: Sequence[str] | None = None,
-    timeout: float = DEFAULT_TIMEOUT,
-    resolver: NameResolver | None = None,
-    spamhaus_key: str | None = None,
+    domain: str, *, zones: Sequence[str] | None = None, timeout: float = DEFAULT_TIMEOUT, resolver: NameResolver | None = None, spamhaus_key: str | None = None
 ) -> tuple[CheckResult, ...]:
     """Check every address of each MX host for ``domain``.
 
@@ -258,18 +249,7 @@ def check_mail_exchangers(
         hosts = resolve_mx_hosts(name, active)
     except ValueError as exc:
         return (CheckResult(query=name, error=str(exc)),)
-    return tuple(
-        check(
-            host,
-            zones=zones,
-            timeout=timeout,
-            resolver=resolver,
-            spamhaus_key=spamhaus_key,
-            query_name=name,
-            exchanger=host,
-        )
-        for host in hosts
-    )
+    return tuple(check(host, zones=zones, timeout=timeout, resolver=resolver, spamhaus_key=spamhaus_key, query_name=name, exchanger=host) for host in hosts)
 
 
 def resolve_ipv4(target: str) -> str:
@@ -331,12 +311,7 @@ def resolve_mx_hosts(domain: str, resolver: NameResolver) -> tuple[str, ...]:
     return tuple(hosts)
 
 
-def _addresses_for(
-    target: str,
-    resolver: NameResolver | None,
-    resolve_address: ResolveAddress | None,
-    timeout: float,
-) -> tuple[str, ...]:
+def _addresses_for(target: str, resolver: NameResolver | None, resolve_address: ResolveAddress | None, timeout: float) -> tuple[str, ...]:
     if resolve_address is not None:
         return (resolve_address(target),)
     try:
@@ -365,13 +340,7 @@ def _addresses_for(
     return tuple(found)
 
 
-def _check_address(
-    address: str,
-    zones: Sequence[str],
-    resolver: NameResolver | None,
-    timeout: float,
-    spamhaus_key: str | None,
-) -> AddressResult:
+def _check_address(address: str, zones: Sequence[str], resolver: NameResolver | None, timeout: float, spamhaus_key: str | None) -> AddressResult:
     selected = tuple(zone for zone in zones if _zone_supports(zone, address))
     if not selected:
         family = "IPv6" if ipaddress.ip_address(address).version == 6 else "IPv4"
@@ -425,13 +394,7 @@ class _BoundResolver:
         return self._resolver.resolve(qname, rdtype)
 
 
-def _query_zone(
-    resolver: NameResolver | None,
-    address: str,
-    zone: str,
-    timeout: float,
-    spamhaus_key: str | None,
-) -> ZoneResult:
+def _query_zone(resolver: NameResolver | None, address: str, zone: str, timeout: float, spamhaus_key: str | None) -> ZoneResult:
     active: NameResolver = resolver if resolver is not None else _BoundResolver(timeout)
     query_zone = spamhaus_query_zone(zone, spamhaus_key)
     qname = dnsbl_qname(address, query_zone)
@@ -446,13 +409,7 @@ def _query_zone(
     codes = _addresses_in(answer)
     listed, detail, kept = _interpret_codes(zone, codes)
     reason = _lookup_reason(active, qname) if listed or kept else ""
-    return ZoneResult(
-        zone=zone,
-        listed=listed,
-        detail=detail,
-        return_codes=tuple(kept),
-        reason=reason,
-    )
+    return ZoneResult(zone=zone, listed=listed, detail=detail, return_codes=tuple(kept), reason=reason)
 
 
 def _interpret_codes(zone: str, codes: Sequence[str]) -> tuple[bool, str, list[str]]:
@@ -492,12 +449,7 @@ def _policy_note(zone: str, code: str) -> str | None:
 def _lookup_reason(resolver: NameResolver, qname: str) -> str:
     try:
         answer = resolver.resolve(qname, "TXT")
-    except (
-        dns.resolver.NXDOMAIN,
-        dns.resolver.NoAnswer,
-        dns.exception.Timeout,
-        dns.resolver.NoNameservers,
-    ):
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.exception.Timeout, dns.resolver.NoNameservers):
         return ""
     except Exception:
         return ""

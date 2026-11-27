@@ -7,15 +7,7 @@ import math
 import os
 import sys
 
-from .lookup import (
-    DEFAULT_TIMEOUT,
-    DEFAULT_ZONES,
-    AddressResult,
-    CheckResult,
-    ZoneResult,
-    check,
-    check_mail_exchangers,
-)
+from .lookup import DEFAULT_TIMEOUT, DEFAULT_ZONES, AddressResult, CheckResult, ZoneResult, check, check_mail_exchangers
 from .version import get_version
 
 
@@ -43,42 +35,12 @@ def _program_name(argv0: str) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``dns-blacklist-checker`` argument parser."""
-    parser = argparse.ArgumentParser(
-        description=("Check whether an IP address or hostname is listed on DNS blacklists."),
-    )
-    parser.add_argument(
-        "targets",
-        nargs="+",
-        metavar="TARGET",
-        help="IPv4 address, IPv6 address, or hostname",
-    )
-    parser.add_argument(
-        "-t",
-        "--timeout",
-        type=_positive_timeout,
-        default=DEFAULT_TIMEOUT,
-        metavar="SECONDS",
-        help=f"Per-zone DNS timeout in seconds (default: {DEFAULT_TIMEOUT:g})",
-    )
-    parser.add_argument(
-        "-z",
-        "--zone",
-        action="append",
-        dest="zones",
-        metavar="ZONE",
-        help="DNSBL zone to query (repeatable; default: the built-in zone list)",
-    )
-    parser.add_argument(
-        "--mx",
-        action="store_true",
-        help="Check every address of each mail exchanger for a domain",
-    )
-    parser.add_argument(
-        "--spamhaus-key",
-        default=None,
-        metavar="KEY",
-        help="Spamhaus DQS key (default: the SPAMHAUS_DQS_KEY environment variable)",
-    )
+    parser = argparse.ArgumentParser(description=("Check whether an IP address or hostname is listed on DNS blacklists."))
+    parser.add_argument("targets", nargs="+", metavar="TARGET", help="IPv4 address, IPv6 address, or hostname")
+    parser.add_argument("-t", "--timeout", type=_positive_timeout, default=DEFAULT_TIMEOUT, metavar="SECONDS", help=f"Per-zone DNS timeout in seconds (default: {DEFAULT_TIMEOUT:g})")
+    parser.add_argument("-z", "--zone", action="append", dest="zones", metavar="ZONE", help="DNSBL zone to query (repeatable; default: the built-in zone list)")
+    parser.add_argument("--mx", action="store_true", help="Check every address of each mail exchanger for a domain")
+    parser.add_argument("--spamhaus-key", default=None, metavar="KEY", help="Spamhaus DQS key (default: the SPAMHAUS_DQS_KEY environment variable)")
     parser.add_argument("--version", action="version", version=get_version())
     return parser
 
@@ -104,17 +66,8 @@ def _format_address(result: CheckResult, item: AddressResult) -> str:
         return f"{subject} error: {item.error}"
     listed = [_zone_label(zone) for zone in item.zones if zone.listed]
     failed = sum(1 for zone in item.zones if zone.detail.startswith("query failed"))
-    notes = [
-        f"{zone.zone}: {zone.detail}"
-        for zone in item.zones
-        if not zone.listed
-        and zone.detail != "not listed"
-        and not zone.detail.startswith("query failed")
-    ]
-    if listed:
-        line = f"{subject} is blacklisted on: {', '.join(listed)}"
-    else:
-        line = f"{subject} is not blacklisted."
+    notes = [f"{zone.zone}: {zone.detail}" for zone in item.zones if not zone.listed and zone.detail != "not listed" and not zone.detail.startswith("query failed")]
+    line = f"{subject} is blacklisted on: {', '.join(listed)}" if listed else f"{subject} is not blacklisted."
     if notes:
         line += f" ({'; '.join(notes)})"
     if failed:
@@ -146,21 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     for target in args.targets:
         try:
             if args.mx:
-                results = check_mail_exchangers(
-                    target,
-                    zones=zones,
-                    timeout=args.timeout,
-                    spamhaus_key=spamhaus_key,
-                )
+                results = check_mail_exchangers(target, zones=zones, timeout=args.timeout, spamhaus_key=spamhaus_key)
             else:
-                results = (
-                    check(
-                        target,
-                        zones=zones,
-                        timeout=args.timeout,
-                        spamhaus_key=spamhaus_key,
-                    ),
-                )
+                results = (check(target, zones=zones, timeout=args.timeout, spamhaus_key=spamhaus_key),)
         except ValueError as exc:
             print(f"{_program_name(sys.argv[0])}: {exc}", file=sys.stderr)
             return 1

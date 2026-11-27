@@ -11,14 +11,7 @@ import dns.resolver
 import pytest
 
 import lupaxa.dns_blacklist_checker.lookup as lookup_mod
-from lupaxa.dns_blacklist_checker.lookup import (
-    DEFAULT_ZONES,
-    check,
-    check_mail_exchangers,
-    dnsbl_qname,
-    resolve_ipv4,
-    spamhaus_query_zone,
-)
+from lupaxa.dns_blacklist_checker.lookup import DEFAULT_ZONES, check, check_mail_exchangers, dnsbl_qname, resolve_ipv4, spamhaus_query_zone
 
 
 class FakeResolver:
@@ -100,11 +93,7 @@ def test_dnsbl_qname_reverses_ipv6() -> None:
 def test_check_reports_listed_and_clear_zones() -> None:
     listed = "9.113.0.203.zen.spamhaus.org"
     resolver = FakeResolver({listed: ["127.0.0.2"]})
-    result = check(
-        "203.0.113.9",
-        zones=("zen.spamhaus.org", "bl.spamcop.net"),
-        resolver=resolver,
-    )
+    result = check("203.0.113.9", zones=("zen.spamhaus.org", "bl.spamcop.net"), resolver=resolver)
     assert result.error is None
     assert result.address == "203.0.113.9"
     assert result.listed is True
@@ -124,11 +113,7 @@ def test_check_records_no_answer_and_unexpected_errors() -> None:
             "1.2.0.192.dnsbl.sorbs.net": RuntimeError("boom"),
         }
     )
-    result = check(
-        "192.0.2.1",
-        zones=("bl.spamcop.net", "zen.spamhaus.org", "dnsbl.sorbs.net"),
-        resolver=resolver,
-    )
+    result = check("192.0.2.1", zones=("bl.spamcop.net", "zen.spamhaus.org", "dnsbl.sorbs.net"), resolver=resolver)
     assert result.zones[0].detail == "not listed"
     assert result.zones[1].detail.startswith("query failed:")
     assert result.zones[2].detail == "query failed: boom"
@@ -161,11 +146,7 @@ def test_check_records_query_failure_without_stopping() -> None:
             "1.2.0.192.bl.spamcop.net": dns.exception.Timeout(),
         }
     )
-    result = check(
-        "192.0.2.1",
-        zones=("bl.spamcop.net", "zen.spamhaus.org"),
-        resolver=resolver,
-    )
+    result = check("192.0.2.1", zones=("bl.spamcop.net", "zen.spamhaus.org"), resolver=resolver)
     assert result.listed is False
     assert result.zones[0].detail.startswith("query failed:")
     assert result.zones[1].detail == "not listed"
@@ -195,11 +176,7 @@ def test_check_rejects_empty_zone_list() -> None:
 
 def test_check_drops_duplicate_zones() -> None:
     resolver = FakeResolver({})
-    result = check(
-        "192.0.2.1",
-        zones=("zen.spamhaus.org", " zen.spamhaus.org ", "bl.spamcop.net"),
-        resolver=resolver,
-    )
+    result = check("192.0.2.1", zones=("zen.spamhaus.org", " zen.spamhaus.org ", "bl.spamcop.net"), resolver=resolver)
     assert [zone.zone for zone in result.zones] == ["zen.spamhaus.org", "bl.spamcop.net"]
 
 
@@ -253,11 +230,7 @@ def test_check_queries_every_address() -> None:
             "1.2.0.192.zen.spamhaus.org": ["127.0.0.2"],
         }
     )
-    result = check(
-        "mail.example",
-        zones=("zen.spamhaus.org", "bl.spamcop.net"),
-        resolver=resolver,
-    )
+    result = check("mail.example", zones=("zen.spamhaus.org", "bl.spamcop.net"), resolver=resolver)
     assert [item.address for item in result.addresses] == [
         "192.0.2.1",
         "192.0.2.2",
@@ -269,11 +242,7 @@ def test_check_queries_every_address() -> None:
 
 def test_ipv6_skips_known_ipv4_zones_and_queries_custom_zones() -> None:
     resolver = FakeResolver({})
-    result = check(
-        "2001:db8::1",
-        zones=("bl.spamcop.net", "lists.example"),
-        resolver=resolver,
-    )
+    result = check("2001:db8::1", zones=("bl.spamcop.net", "lists.example"), resolver=resolver)
     assert [zone.zone for zone in result.zones] == ["lists.example"]
     assert result.zones[0].detail == "not listed"
     skipped = check("2001:db8::1", zones=("bl.spamcop.net",), resolver=resolver)
@@ -336,12 +305,7 @@ def test_txt_failure_does_not_drop_a_listing() -> None:
 def test_spamhaus_key_rewrites_the_query_name() -> None:
     qname = "9.113.0.203.secret.zen.dq.spamhaus.net"
     resolver = FakeResolver({qname: ["127.0.0.2"]})
-    result = check(
-        "203.0.113.9",
-        zones=("zen.spamhaus.org", "bl.spamcop.net"),
-        resolver=resolver,
-        spamhaus_key=" secret ",
-    )
+    result = check("203.0.113.9", zones=("zen.spamhaus.org", "bl.spamcop.net"), resolver=resolver, spamhaus_key=" secret ")
     assert result.zones[0].zone == "zen.spamhaus.org"
     assert (qname, "A") in resolver.queries
     assert ("9.113.0.203.bl.spamcop.net", "A") in resolver.queries
@@ -369,11 +333,7 @@ def test_check_mail_exchangers_orders_by_preference() -> None:
             ("b.example", "A"): ["192.0.2.2"],
         }
     )
-    results = check_mail_exchangers(
-        "example.com",
-        zones=("zen.spamhaus.org",),
-        resolver=resolver,
-    )
+    results = check_mail_exchangers("example.com", zones=("zen.spamhaus.org",), resolver=resolver)
     assert [item.exchanger for item in results] == ["a.example", "b.example"]
     assert results[0].query == "example.com"
     assert results[0].address == "192.0.2.1"
@@ -381,37 +341,21 @@ def test_check_mail_exchangers_orders_by_preference() -> None:
 
 
 def test_check_mail_exchangers_errors() -> None:
-    missing = check_mail_exchangers(
-        "example.com",
-        zones=("zen.spamhaus.org",),
-        resolver=FakeResolver({}),
-    )
+    missing = check_mail_exchangers("example.com", zones=("zen.spamhaus.org",), resolver=FakeResolver({}))
     assert missing[0].error == "no mail exchangers"
     address = check_mail_exchangers("192.0.2.1", zones=("zen.spamhaus.org",))
     assert address[0].error == "mail exchanger lookup requires a domain"
     with pytest.raises(ValueError, match="empty"):
         check_mail_exchangers("  ")
-    failed = check_mail_exchangers(
-        "example.com",
-        zones=("zen.spamhaus.org",),
-        resolver=FakeResolver({("example.com", "MX"): dns.resolver.NoNameservers()}),
-    )
+    failed = check_mail_exchangers("example.com", zones=("zen.spamhaus.org",), resolver=FakeResolver({("example.com", "MX"): dns.resolver.NoNameservers()}))
     assert failed[0].error == "name resolution failed"
-    timed_out = check_mail_exchangers(
-        "example.com",
-        zones=("zen.spamhaus.org",),
-        resolver=FakeResolver({("example.com", "MX"): dns.exception.Timeout()}),
-    )
+    timed_out = check_mail_exchangers("example.com", zones=("zen.spamhaus.org",), resolver=FakeResolver({("example.com", "MX"): dns.exception.Timeout()}))
     assert timed_out[0].error == "name resolution failed"
 
     class _Bare:
         pass
 
-    empty = check_mail_exchangers(
-        "example.com",
-        zones=("zen.spamhaus.org",),
-        resolver=FakeResolver({("example.com", "MX"): [_Bare(), _Mx(1, "")]}),
-    )
+    empty = check_mail_exchangers("example.com", zones=("zen.spamhaus.org",), resolver=FakeResolver({("example.com", "MX"): [_Bare(), _Mx(1, "")]}))
     assert empty[0].error == "no mail exchangers"
 
 
@@ -448,11 +392,7 @@ def test_hostname_with_no_records_and_duplicate_addresses() -> None:
     listed = check("203.0.113.9", zones=("zen.spamhaus.org",), resolver=quiet)
     assert listed.listed is True
     assert listed.zones[0].reason == "plain"
-    empty = check(
-        "203.0.113.9",
-        zones=("zen.spamhaus.org",),
-        resolver=FakeResolver({(literal, "A"): None}),
-    )
+    empty = check("203.0.113.9", zones=("zen.spamhaus.org",), resolver=FakeResolver({(literal, "A"): None}))
     assert empty.zones[0].detail == "not listed"
 
 
@@ -469,10 +409,6 @@ def test_non_loopback_answers_are_not_listings() -> None:
     assert "typing error" in noted.zones[0].detail
     assert "excessive number of queries" in noted.zones[0].detail
     abusix = dnsbl_qname("192.0.2.8", "combined.mail.abusix.zone")
-    policy = check(
-        "192.0.2.8",
-        zones=("combined.mail.abusix.zone",),
-        resolver=FakeResolver({abusix: ["127.0.0.11", "127.0.0.200"]}),
-    )
+    policy = check("192.0.2.8", zones=("combined.mail.abusix.zone",), resolver=FakeResolver({abusix: ["127.0.0.11", "127.0.0.200"]}))
     assert policy.listed is True
     assert policy.zones[0].return_codes == ("127.0.0.200",)

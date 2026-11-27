@@ -20,13 +20,6 @@ def test_both_commands_share_main() -> None:
 def test_python_m_module_requires_target() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "PYTHONPATH": "src"}
-    result = subprocess.run(
-        [sys.executable, "-m", "lupaxa.dns_blacklist_checker"],
-        cwd=repo_root,
-        env=env,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+    result = subprocess.run([sys.executable, "-m", "lupaxa.dns_blacklist_checker"], cwd=repo_root, env=env, check=False, capture_output=True, text=True)
     assert result.returncode == 2
     assert "TARGET" in result.stderr
